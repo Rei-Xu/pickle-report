@@ -75,6 +75,30 @@ body.editing svg text{cursor:text}
 
 
 
+<style>
+#pvBar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:4px;align-items:center;justify-content:center;flex-wrap:wrap;width:max-content;max-width:96vw;padding:8px 12px;border-radius:16px;background:rgba(6,25,31,.93);box-shadow:0 8px 30px rgba(0,0,0,.45);z-index:30;font-size:24px;color:#fff;transition:opacity .3s}
+#pvBar.off{opacity:0;pointer-events:none}
+#pvBar button{font:inherit;color:#fff;background:transparent;border:0;border-radius:10px;padding:6px 12px;cursor:pointer;white-space:nowrap}
+#pvBar button:hover{background:rgba(255,255,255,.16)}
+#pvBar button.on{background:#d8f03a;color:#132a33;font-weight:700}
+#pvBar .num{font-variant-numeric:tabular-nums;min-width:96px}
+#pvInk{position:fixed;left:0;top:0;width:100%;height:100%;z-index:20;pointer-events:none;touch-action:none}
+body.pv-pen #pvInk{pointer-events:auto;cursor:crosshair}
+#pvDot{position:fixed;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:#ff2d20;box-shadow:0 0 12px 6px rgba(255,45,32,.55);z-index:29;pointer-events:none;display:none}
+body.pv-laser,body.pv-laser *{cursor:none!important}
+body.pv-idle,body.pv-idle *{cursor:none!important}
+#pvGrid{position:fixed;inset:0;z-index:25;background:rgba(3,14,18,.97);display:none;overflow:auto;padding:28px;touch-action:auto}
+#pvGrid .wrap{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:20px;max-width:1500px;margin:auto}
+#pvGrid .th{position:relative;aspect-ratio:16/9;overflow:hidden;border-radius:10px;border:4px solid transparent;cursor:pointer;background:#f6f4ec}
+#pvGrid .th:hover,#pvGrid .th.cur{border-color:#d8f03a}
+#pvGrid .mini{position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0;font-size:24px;line-height:1.45;pointer-events:none}
+#pvGrid .th>b{position:absolute;left:6px;bottom:6px;z-index:9;background:#06191f;color:#fff;font-size:24px;padding:0 10px;border-radius:8px}
+#stage clipPath *,#pvGrid clipPath *{visibility:visible}
+#pvMsg{position:fixed;left:50%;top:24px;transform:translateX(-50%);z-index:31;background:rgba(6,25,31,.93);color:#fff;font-size:28px;padding:10px 22px;border-radius:12px;display:none;white-space:nowrap}
+#pvHelp{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:32;background:#06191f;color:#fff;font-size:24px;padding:24px 32px;border-radius:18px;display:none;max-height:92vh;overflow:auto;width:max-content;max-width:94vw;box-shadow:0 12px 40px rgba(0,0,0,.6)}
+#pvHelp td{padding:4px 12px;vertical-align:top} #pvHelp td:first-child{color:#d8f03a;font-weight:700}
+body.editing #pvBar,body.editing #pvInk,body.editing #pvDot,body.editing #pvGrid,body.editing #pvHelp,body.editing #pvMsg{display:none!important}
+</style>
 </head>
 <body>
 <div id="stage">
@@ -692,7 +716,7 @@ window.buildFile=()=>{ stopText(); const out=PRISTINE.cloneNode(true);
     [g,...g.querySelectorAll('*')].forEach(e=>['data-img','src','href','alt','title','aria-label'].forEach(a=>e.removeAttribute(a))); g.dataset.purged=1; });
   const cw=document.createTreeWalker(out,NodeFilter.SHOW_COMMENT), cs=[]; while(cw.nextNode()) cs.push(cw.currentNode); cs.forEach(c=>c.remove());
   return '<!DOCTYPE html>\n<html lang="zh-Hant">\n<head>\n'+document.head.innerHTML+'\n</head>\n<body>\n'+out.outerHTML+'\n<div id="black"></div>\n\n'+
-    ['s0','s1','s2'].map(id=>document.getElementById(id).outerHTML).join('\n')+'\n</body>\n</html>\n'; };
+    ['s0','s1','s2','s3'].map(id=>document.getElementById(id).outerHTML).join('\n')+'\n</body>\n</html>\n'; };
 function save(){ if(window.self!==window.top) return say('這個預覽畫面不能存檔，請下載檔案後用瀏覽器打開');
   const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([buildFile()],{type:'text/html'})); a.download='匹克球體育史簡報_修改版.html'; a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),2000); dirty=false; say('已下載「匹克球體育史簡報_修改版.html」'); }
@@ -719,6 +743,114 @@ addEventListener('keydown',e=>{
 });
 addEventListener('resize',()=>{fit();box();});
 addEventListener('beforeunload',e=>{ if(dirty){ e.preventDefault(); e.returnValue=''; } });
+})();
+</script>
+<script id="s3">
+(()=>{
+const body=document.body, mk=(tag,id,html='')=>{ const e=document.createElement(tag); e.id=id; e.innerHTML=html; body.appendChild(e); return e; };
+const bar=mk('div','pvBar',`<button data-p="prev" title="上一步（←）">◀</button><button data-p="grid" class="num" title="所有投影片（G）"></button><button data-p="next" title="下一步（→）">▶</button>
+<button data-p="grid">總覽</button><button data-p="laser">雷射筆</button><button data-p="pen">畫筆</button><button data-p="clear">清除筆跡</button><button data-p="black">黑畫面</button>
+<button data-p="timer" class="num" title="點一下歸零">00:00</button><button data-p="help" title="快捷鍵">？</button><button data-p="full">⛶ 全螢幕</button>`);
+const ink=mk('canvas','pvInk'), dot=mk('div','pvDot'), grid=mk('div','pvGrid','<div class="wrap"></div>'), msg=mk('div','pvMsg');
+const help=mk('div','pvHelp',`<table>
+<tr><td>→ ↓ 空白鍵 Enter</td><td>下一步（點滑鼠也可以）</td></tr><tr><td>← ↑ Backspace</td><td>上一步</td></tr>
+<tr><td>Home／End</td><td>第一頁／最後一步</td></tr><tr><td>數字＋Enter</td><td>跳到第幾頁</td></tr>
+<tr><td>F</td><td>全螢幕開關（Esc 離開）</td></tr><tr><td>F5／Shift＋F5</td><td>從頭放映／從本頁放映</td></tr>
+<tr><td>G</td><td>投影片總覽</td></tr><tr><td>B／W</td><td>黑畫面／白畫面</td></tr>
+<tr><td>L／P／C</td><td>雷射筆／畫筆／清除筆跡</td></tr></table>`);
+const q=p=>bar.querySelector(`[data-p="${p}"]`), blackEl=$('#black');
+const curSlide=()=>{ const v=Math.round(target); return info.findIndex(o=>v>=o.start&&v<o.start+o.n); };
+
+/* 控制列自動隱藏 */
+let hideT, over=false;
+function wake(){ bar.classList.remove('off'); body.classList.remove('pv-idle'); clearTimeout(hideT);
+  hideT=setTimeout(()=>{ if(over||grid.style.display==='block') return; bar.classList.add('off'); if(document.fullscreenElement) body.classList.add('pv-idle'); },2500); }
+bar.addEventListener('pointerenter',()=>over=true); bar.addEventListener('pointerleave',()=>{over=false;wake();});
+addEventListener('pointermove',e=>{ dot.style.left=e.clientX+'px'; dot.style.top=e.clientY+'px'; wake(); });
+addEventListener('touchstart',wake,{passive:true});
+
+/* 全螢幕 */
+function full(on){ const el=document.documentElement, is=!!document.fullscreenElement; if(on===undefined) on=!is; if(on===is) return;
+  const fail=()=>say('這個畫面不能全螢幕，請下載檔案後用 Chrome 或 Edge 打開');
+  try{ const r=on?el.requestFullscreen():document.exitFullscreen(); r&&r.catch(fail); }catch(e){ fail(); } }
+document.addEventListener('fullscreenchange',()=>{ q('full').textContent=document.fullscreenElement?'⛶ 離開全螢幕':'⛶ 全螢幕'; fit(); size(); wake(); });
+let msgT; function say(t){ msg.textContent=t; msg.style.display='block'; clearTimeout(msgT); msgT=setTimeout(()=>msg.style.display='none',2800); }
+
+/* 雷射筆與畫筆（筆跡依頁面保存） */
+let mode='', strokes={}, live=null, drawn=-1;
+function setMode(m){ mode=mode===m?'':m; body.classList.toggle('pv-laser',mode==='laser'); body.classList.toggle('pv-pen',mode==='pen');
+  dot.style.display=mode==='laser'?'block':'none'; q('laser').classList.toggle('on',mode==='laser'); q('pen').classList.toggle('on',mode==='pen'); }
+function redraw(){ const d=devicePixelRatio||1, g=ink.getContext('2d'); g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,ink.width,ink.height);
+  const r=$('#stage').getBoundingClientRect(), k=r.width/1280; g.setTransform(d*k,0,0,d*k,d*r.left,d*r.top);
+  g.strokeStyle=g.fillStyle='#ff2d20'; g.lineWidth=5; g.lineCap=g.lineJoin='round';
+  (strokes[curSlide()]||[]).forEach(s=>{ g.beginPath(); if(s.length===1){ g.arc(s[0][0],s[0][1],2.5,0,7); g.fill(); return; } s.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1])); g.stroke(); }); }
+function size(){ const d=devicePixelRatio||1; ink.width=innerWidth*d; ink.height=innerHeight*d; redraw(); }
+addEventListener('resize',size); size();
+const pt=e=>{ const r=$('#stage').getBoundingClientRect(), k=r.width/1280; return [(e.clientX-r.left)/k,(e.clientY-r.top)/k]; };
+ink.addEventListener('pointerdown',e=>{ if(e.button) return; ink.setPointerCapture(e.pointerId); live=[pt(e)]; (strokes[curSlide()]||=[]).push(live); redraw(); });
+ink.addEventListener('pointermove',e=>{ if(live){ live.push(pt(e)); redraw(); } });
+ink.addEventListener('pointerup',()=>live=null); ink.addEventListener('pointercancel',()=>live=null);
+const clearInk=()=>{ delete strokes[curSlide()]; redraw(); };
+
+/* 黑／白畫面 */
+function screen_(c){ const same=blackEl.style.display==='block'&&blackEl.dataset.c===c; blackEl.dataset.c=c; blackEl.style.background=c; blackEl.style.display=same?'none':'block'; q('black').classList.toggle('on',!same&&c==='#000'); }
+
+/* 投影片總覽 */
+function thumb(i){ const s=info[i]; pos=s.start+s.n-1; render();
+  const c=s.el.cloneNode(true), from=s.el.querySelectorAll('canvas');
+  c.querySelectorAll('canvas').forEach((cv,j)=>cv.getContext('2d').drawImage(from[j],0,0));
+  Object.assign(c.style,{opacity:1,visibility:'visible',transform:'none'});
+  c.querySelectorAll('.hc,#heroSub').forEach(e=>{ e.style.opacity=1; e.style.transform='none'; });
+  c.querySelectorAll('#heroBall').forEach(e=>{ e.style.transform='none'; e.style.visibility='visible'; });
+  c.querySelectorAll('#zoom,#kd').forEach(e=>e.style.display='none');
+  c.querySelectorAll('[data-eid="944"],[data-eid="947"]').forEach(e=>Object.assign(e.style,{display:e.classList.contains('mb')?'flex':'block',opacity:1,transform:'none'}));
+  return c; }
+function showGrid(on){ if(on===undefined) on=grid.style.display!=='block'; const wrap=grid.firstElementChild; wrap.innerHTML='';
+  grid.style.display=on?'block':'none'; bar.style.display=on?'none':''; if(!on) return;
+  const keep=pos, now=curSlide();
+  const clones=info.map((s,i)=>thumb(i)); pos=keep; render();
+  clones.forEach((c,i)=>{ const t=document.createElement('div'); t.className='th'+(i===now?' cur':''); t.innerHTML=`<div class="mini"></div><b>${i+1}</b>`;
+    t.firstElementChild.appendChild(c); t.onclick=()=>{ jump(i); showGrid(false); }; wrap.appendChild(t);
+    t.firstElementChild.style.transform=`scale(${t.clientWidth/1280})`; });
+  bar.classList.remove('off'); }
+function jump(i){ i=clamp(i,0,info.length-1); goto(info[i].start); }
+
+/* 計時 */
+let t0=null;
+setInterval(()=>{ if(t0===null&&(target>0||document.fullscreenElement)) t0=Date.now();
+  const s=t0===null?0:Math.floor((Date.now()-t0)/1000); q('timer').textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0'); },500);
+
+/* 頁碼與筆跡跟著換頁 */
+(function tick(){ const i=curSlide(); if(i!==drawn){ drawn=i; q('grid').textContent=`${i+1} / ${info.length}`; redraw(); } requestAnimationFrame(tick); })();
+
+const acts={prev,next,grid:()=>showGrid(),laser:()=>setMode('laser'),pen:()=>setMode('pen'),clear:clearInk,black:()=>screen_('#000'),
+  timer:()=>{t0=Date.now();},help:()=>help.style.display=help.style.display==='block'?'none':'block',full:()=>full()};
+bar.addEventListener('click',e=>{ const b=e.target.closest('[data-p]'); if(b){ acts[b.dataset.p](); b.blur(); wake(); } });
+bar.addEventListener('pointerdown',e=>e.preventDefault());
+/* 操作控制列、畫筆、總覽時，不要觸發換頁 */
+[bar,ink,grid,help].forEach(el=>['click','touchstart','touchend'].forEach(t=>el.addEventListener(t,e=>{ e.stopPropagation(); if(el===help&&t==='click') help.style.display='none'; },{passive:true})));
+grid.addEventListener('wheel',e=>e.stopPropagation(),{passive:true});
+blackEl.addEventListener('click',e=>{ e.stopPropagation(); blackEl.style.display='none'; q('black').classList.remove('on'); });
+
+let digits='', digitT;
+addEventListener('keydown',e=>{
+  if(window.editing||e.ctrlKey||e.metaKey||e.altKey) return;
+  const k=e.key, low=k.toLowerCase(), eat=()=>{ e.preventDefault(); e.stopImmediatePropagation(); };
+  if(/^[0-9]$/.test(k)){ digits+=k; say('跳到第 '+digits+' 頁，按 Enter'); clearTimeout(digitT); digitT=setTimeout(()=>digits='',2800); return eat(); }
+  if(k==='Enter'&&digits){ jump(+digits-1); digits=''; msg.style.display='none'; showGrid(false); return eat(); }
+  if(k==='F5'){ if(!e.shiftKey) goto(0); t0=Date.now(); full(true); return eat(); }
+  if(k==='Escape'){ digits=''; help.style.display='none'; blackEl.style.display='none'; q('black').classList.remove('on'); showGrid(false); if(mode) setMode(mode); return eat(); }
+  if(low==='g'){ showGrid(); return eat(); }
+  if(grid.style.display==='block') return eat();
+  if(low==='f'){ full(); return eat(); }
+  if(low==='l'){ setMode('laser'); return eat(); }
+  if(low==='p'){ setMode('pen'); return eat(); }
+  if(low==='c'){ clearInk(); return eat(); }
+  if(low==='b'||k==='.'){ screen_('#000'); return eat(); }
+  if(low==='w'||k===','){ screen_('#fff'); return eat(); }
+  if(low==='e'&&document.fullscreenElement) return eat(); /* 放映中不進編輯模式 */
+},true);
+wake();
 })();
 </script>
 </body>
